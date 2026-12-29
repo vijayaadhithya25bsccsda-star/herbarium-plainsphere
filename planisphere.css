@@ -99,6 +99,27 @@ body {
   border-left: 1px solid rgba(255, 255, 255, 0.15);
 }
 
+.tide {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.tide.flood {
+  background: rgba(92, 230, 200, 0.18);
+  color: #8ff5d4;
+  border: 1px solid rgba(143, 245, 212, 0.4);
+}
+
+.tide.ebb {
+  background: rgba(255, 175, 120, 0.18);
+  color: #ffc58f;
+  border: 1px solid rgba(255, 197, 143, 0.45);
+}
+
 .actions {
   display: flex;
   gap: 10px;

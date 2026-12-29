@@ -6,6 +6,7 @@
   const alignmentPct = document.getElementById("alignment-pct");
   const moveCountEl = document.getElementById("move-count");
   const constellationCountEl = document.getElementById("constellation-count");
+  const tideBadgeEl = document.getElementById("tide-badge");
   const solvedBanner = document.getElementById("solved-banner");
   const btnScramble = document.getElementById("btn-scramble");
   const btnSolve = document.getElementById("btn-solve");
@@ -27,6 +28,9 @@
     moves: 0,
     solved: false,
     portalProgress: 0,
+    tideDir: 1, // 1 = Flood (CW), -1 = Ebb (CCW)
+    tideTimer: 0,
+    tidePeriod: 14, // seconds per tide phase
     time: 0,
     rewardParticles: [],
     portalParticles: [],
@@ -408,6 +412,17 @@
     lastTime = now;
     state.time = now * 0.001;
 
+    // Update ebb & flood tide cycle
+    state.tideTimer += dt;
+    if (state.tideTimer >= state.tidePeriod) {
+      state.tideTimer -= state.tidePeriod;
+      state.tideDir *= -1;
+      const isFlood = state.tideDir === 1;
+      tideBadgeEl.textContent = isFlood ? "Flood ↻" : "Ebb ↺";
+      tideBadgeEl.classList.toggle("flood", isFlood);
+      tideBadgeEl.classList.toggle("ebb", !isFlood);
+    }
+
     const { w, h, cx, cy, maxR } = state;
     ctx.clearRect(0, 0, w, h);
 
@@ -503,6 +518,19 @@
     ctx.moveTo(0, -maxR * 1.02);
     ctx.lineTo(0, -maxR * 0.19);
     ctx.stroke();
+
+    // Outer tide current arcs showing Flood (CW) or Ebb (CCW) flow
+    const isFlood = state.tideDir === 1;
+    ctx.setLineDash([14, 18]);
+    ctx.lineDashOffset = -state.time * 28 * state.tideDir;
+    ctx.strokeStyle = isFlood
+      ? "rgba(143, 245, 212, 0.32)"
+      : "rgba(255, 197, 143, 0.36)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, maxR * 1.01, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
 
     // Hidden constellations inside the center dome
@@ -668,7 +696,7 @@
   canvas.addEventListener("pointermove", (e) => {
     if (state.activeRing !== -1) {
       const currentAngle = Math.atan2(e.clientY - state.cy, e.clientX - state.cx);
-      const delta = currentAngle - state.dragStartAngle;
+      const delta = (currentAngle - state.dragStartAngle) * state.tideDir;
       const coup = rings[state.activeRing].coupling;
       for (let i = 0; i < rings.length; i++) {
         rings[i].angle = state.startAngles[i] + delta * coup[i];
