@@ -31,6 +31,7 @@
     tideDir: 1, // 1 = Flood (CW), -1 = Ebb (CCW)
     tideTimer: 0,
     tidePeriod: 14, // seconds per tide phase
+    phaseParticles: [],
     time: 0,
     rewardParticles: [],
     portalParticles: [],
@@ -426,13 +427,52 @@
     const { w, h, cx, cy, maxR } = state;
     ctx.clearRect(0, 0, w, h);
 
-    const bgGlow = ctx.createRadialGradient(cx, cy, maxR * 0.1, cx, cy, maxR * 1.25);
-    bgGlow.addColorStop(0, state.solved ? "rgba(110, 255, 215, 0.22)" : "rgba(80, 200, 195, 0.09)");
+    // Distinct environmental lighting per phase (Flood: cyan-emerald, Ebb: amber-violet)
+    const isFloodPhase = state.tideDir === 1;
+    const bgGlow = ctx.createRadialGradient(cx, cy, maxR * 0.1, cx, cy, maxR * 1.3);
+    if (state.solved) {
+      bgGlow.addColorStop(0, "rgba(110, 255, 215, 0.24)");
+    } else if (isFloodPhase) {
+      bgGlow.addColorStop(0, "rgba(70, 220, 205, 0.14)");
+      bgGlow.addColorStop(0.6, "rgba(15, 65, 80, 0.08)");
+    } else {
+      bgGlow.addColorStop(0, "rgba(255, 165, 105, 0.14)");
+      bgGlow.addColorStop(0.6, "rgba(75, 30, 85, 0.1)");
+    }
     bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = bgGlow;
     ctx.beginPath();
-    ctx.arc(cx, cy, maxR * 1.25, 0, Math.PI * 2);
+    ctx.arc(cx, cy, maxR * 1.3, 0, Math.PI * 2);
     ctx.fill();
+
+    // Ambient phase particles (Flood: rising mist, Ebb: drifting embers)
+    if (state.phaseParticles.length < 35) {
+      state.phaseParticles.push({
+        x: Math.random() * w,
+        y: isFloodPhase ? h + 10 : -10,
+        vx: (Math.random() - 0.5) * 18,
+        vy: isFloodPhase ? -(18 + Math.random() * 28) : 18 + Math.random() * 28,
+        r: 1.2 + Math.random() * 2.2,
+        alpha: 0.25 + Math.random() * 0.45,
+      });
+    }
+    ctx.save();
+    for (let i = state.phaseParticles.length - 1; i >= 0; i--) {
+      const pp = state.phaseParticles[i];
+      pp.x += pp.vx * dt;
+      pp.y += pp.vy * dt;
+      if (pp.y < -20 || pp.y > h + 20) {
+        state.phaseParticles.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = isFloodPhase
+        ? `rgba(143, 245, 212, ${pp.alpha})`
+        : `rgba(255, 190, 130, ${pp.alpha})`;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, pp.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
     const activeCoupling = state.activeRing !== -1
       ? rings[state.activeRing].coupling
@@ -696,7 +736,8 @@
   canvas.addEventListener("pointermove", (e) => {
     if (state.activeRing !== -1) {
       const currentAngle = Math.atan2(e.clientY - state.cy, e.clientX - state.cx);
-      const delta = (currentAngle - state.dragStartAngle) * state.tideDir;
+      const speedMult = state.tideDir === 1 ? 1.0 : -1.5;
+      const delta = (currentAngle - state.dragStartAngle) * speedMult;
       const coup = rings[state.activeRing].coupling;
       for (let i = 0; i < rings.length; i++) {
         rings[i].angle = state.startAngles[i] + delta * coup[i];
