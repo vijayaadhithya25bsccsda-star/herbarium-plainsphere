@@ -120,6 +120,18 @@ body {
   border: 1px solid rgba(255, 197, 143, 0.45);
 }
 
+.contamination-row {
+  margin-top: 8px;
+}
+
+.fill.danger {
+  background: linear-gradient(90deg, #ff9e6d, #ff4d6d);
+}
+
+.pct.danger-text {
+  color: #ff8fa3;
+}
+
 .actions {
   display: flex;
   gap: 10px;

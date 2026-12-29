@@ -4,6 +4,8 @@
 
   const alignmentFill = document.getElementById("alignment-fill");
   const alignmentPct = document.getElementById("alignment-pct");
+  const contaminationFill = document.getElementById("contamination-fill");
+  const contaminationPct = document.getElementById("contamination-pct");
   const moveCountEl = document.getElementById("move-count");
   const constellationCountEl = document.getElementById("constellation-count");
   const tideBadgeEl = document.getElementById("tide-badge");
@@ -32,6 +34,9 @@
     tideTimer: 0,
     tidePeriod: 14, // seconds per tide phase
     phaseParticles: [],
+    dangerSpores: [],
+    contamination: 0,
+    pointer: { x: -9999, y: -9999, active: false },
     time: 0,
     rewardParticles: [],
     portalParticles: [],
@@ -631,6 +636,67 @@
       ctx.restore();
     }
 
+    // Dangerous floating spores moving across the puzzle area
+    if (state.dangerSpores.length < 18 && !state.solved) {
+      const fromLeft = Math.random() < 0.5;
+      const angle = (Math.random() - 0.5) * 1.4 + (fromLeft ? 0 : Math.PI);
+      const speed = 35 + Math.random() * 55;
+      state.dangerSpores.push({
+        x: fromLeft ? -15 : w + 15,
+        y: Math.random() * h,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 6 + Math.random() * 5,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    let hitSpore = false;
+    ctx.save();
+    for (let i = state.dangerSpores.length - 1; i >= 0; i--) {
+      const ds = state.dangerSpores[i];
+      ds.x += ds.vx * dt;
+      ds.y += ds.vy * dt;
+
+      if (ds.x < -40 || ds.x > w + 40 || ds.y < -40 || ds.y > h + 40) {
+        state.dangerSpores.splice(i, 1);
+        continue;
+      }
+
+      if (
+        state.pointer.active &&
+        !state.solved &&
+        Math.hypot(ds.x - state.pointer.x, ds.y - state.pointer.y) < ds.r + 10
+      ) {
+        hitSpore = true;
+      }
+
+      const pulse = 0.75 + 0.25 * Math.sin(state.time * 4 + ds.phase);
+      ctx.fillStyle = `rgba(255, 77, 109, ${0.28 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(ds.x, ds.y, ds.r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ff4d6d";
+      ctx.beginPath();
+      ctx.arc(ds.x, ds.y, ds.r * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (hitSpore) {
+      state.contamination = Math.min(100, state.contamination + 42 * dt);
+      if (state.contamination >= 100) {
+        state.contamination = 0;
+        scrambleRings();
+      }
+    } else {
+      state.contamination = Math.max(0, state.contamination - 8 * dt);
+    }
+    const contamPct = Math.round(state.contamination);
+    contaminationFill.style.width = `${contamPct}%`;
+    contaminationPct.textContent = `${contamPct}%`;
+
     // Reward particles
     if (state.rewardParticles.length > 0) {
       ctx.save();
@@ -734,6 +800,10 @@
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    state.pointer.x = e.clientX;
+    state.pointer.y = e.clientY;
+    state.pointer.active = true;
+
     if (state.activeRing !== -1) {
       const currentAngle = Math.atan2(e.clientY - state.cy, e.clientX - state.cx);
       const speedMult = state.tideDir === 1 ? 1.0 : -1.5;
@@ -767,6 +837,9 @@
 
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", () => {
+    state.pointer.active = false;
+  });
 
   btnScramble.addEventListener("click", scrambleRings);
   btnSolve.addEventListener("click", () => {
